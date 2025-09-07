@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <title>Video Games</title>
+    <style>
+        body {
+            margin: 0;
+            background-image: url('img.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-color: rgba(0, 0, 0, 0.4);
+            background-blend-mode: darken;
+            height: 100vh;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+        .section {
+            margin-bottom: 20px;
+        }
+        label {
+            display: inline-block;
+            width: 80px;
+        }
+        input, select {
+            margin: 5px 0;
+            padding: 5px;
+        }
+        button {
+            margin: 5px 5px 5px 0;
+            padding: 5px 12px;
+        }
+        #output {
+            white-space: pre-wrap;
+            padding: 100px;
+            border: 5px solid #ccc;
+            height: 250px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Video Games</h1>
+
+<div class="section">
+    <label for="sort">Sort By:</label>
+    <select id="sort">
+        <option value="">— None —</option>
+        <option value="id:asc">ID asc</option>
+        <option value="id:desc">ID desc</option>
+        <option value="name:asc">Name asc</option>
+        <option value="name:desc">Name desc</option>
+        <option value="genre:asc">Genre asc</option>
+        <option value="genre:desc">Genre desc</option>
+        <option value="status:asc">Status asc</option>
+        <option value="status:desc">Status desc</option>
+        <option value="rating:asc">Rating asc</option>
+        <option value="rating:desc">Rating desc</option>
+    </select>
+    <button onclick="getAllGames()">GET All</button>
+</div>
+
+<div class="section">
+    <h3>Game Data</h3>
+    <div>
+        <label for="gameId">ID:</label>
+        <input type="number" id="gameId" placeholder="(for GET/PUT/DELETE)" />
+    </div>
+    <div>
+        <label for="name">Name:</label>
+        <input type="text" id="name" placeholder="Game Name" />
+    </div>
+    <div>
+        <label for="genre">Genre:</label>
+        <input type="text" id="genre" placeholder="Genre" />
+    </div>
+    <div>
+        <label for="status">Status:</label>
+        <input type="text" id="status" placeholder="Status" />
+    </div>
+    <div>
+        <label for="rating">Rating:</label>
+        <input type="number" id="rating" placeholder="0–10" step="0.1" min="0" max="10" />
+    </div>
+</div>
+
+
+<div class="section">
+    <button onclick="getGameById()">GET by ID</button>
+    <button onclick="createGame()">POST</button>
+    <button onclick="updateGame()">PUT</button>
+    <button onclick="deleteGame()">DELETE</button>
+</div>
+
+<div class="section">
+    <h3>Response / Output:</h3>
+    <div id="output"></div>
+</div>
+
+<script>
+
+    const API_BASE = "http://localhost:8080/data";
+
+
+    function showOutput(text) {
+        document.getElementById("output").textContent = text;
+    }
+
+    function format(game){
+        return `Id: ${game.id}, name: ${game.name}, genre: ${game.genre}, status: ${game.status}, rating: ${game.rating}\n`
+    }
+    async function getAllGames() {
+        const sortValue = document.getElementById("sort").value;
+        const url = sortValue ? `${API_BASE}?sort=${sortValue}` : API_BASE;
+
+        try {
+            const res = await fetch(url);
+            if (res.status === 200) {
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    const lines = data.map(game => format(game));
+                    showOutput(lines.join("\n"));
+                }
+            } else {
+                const text = await res.text();
+                showOutput(`Error ${res.status}: ${text}`);
+            }
+        } catch (err) {
+            showOutput("Error: " + err);
+        }
+    }
+
+    async function getGameById() {
+        const id = document.getElementById("gameId").value;
+        if (!id) {
+            alert("Please enter ID to fetch");
+            return;
+        }
+
+        try {
+            const res = await fetch(`${API_BASE}/${id}`);
+            if (res.status === 200) {
+                const data = await res.json();
+                showOutput(format(data));
+                } else if (res.status === 404) {
+                    showOutput(`Game with ID ${id} not found (404)`);
+                } else {
+                    const text = await res.text();
+                    showOutput(`Error ${res.status}: ${text}`);
+                }
+
+        }
+        catch
+            (err)
+            {
+                showOutput("Error: " + err);
+            }
+        }
+
+        async function createGame() {
+            const name = document.getElementById("name").value.trim();
+            const genre = document.getElementById("genre").value.trim();
+            const status = document.getElementById("status").value.trim();
+            const rating = parseFloat(document.getElementById("rating").value);
+
+            if (!name || !genre || !status || isNaN(rating)) {
+                alert("Please fill in Name, Genre, Status, and Rating for POST");
+                return;
+            }
+
+            const payload = {name, genre, status, rating};
+
+            try {
+                const res = await fetch(API_BASE, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(payload)
+                });
+                if (res.status === 200 || res.status === 201) {
+                    const data = await res.json();
+                    showOutput("Created:\n" + JSON.stringify(data, null, 2));
+                } else {
+                    const text = await res.text();
+                    showOutput(`Error ${res.status}: ${text}`);
+                }
+            } catch (err) {
+                showOutput("Error: " + err);
+            }
+        }
+
+        async function updateGame() {
+            const id = document.getElementById("gameId").value;
+            const name = document.getElementById("name").value.trim();
+            const genre = document.getElementById("genre").value.trim();
+            const status = document.getElementById("status").value.trim();
+            const rating = parseFloat(document.getElementById("rating").value);
+
+            if (!id) {
+                alert("Please enter ID to update");
+                return;
+            }
+            if (!name || !genre || !status || isNaN(rating)) {
+                alert("Please fill in Name, Genre, Status, and Rating for PUT");
+                return;
+            }
+
+            const payload = {name, genre, status, rating};
+
+            try {
+                const res = await fetch(`${API_BASE}/${id}`, {
+                    method: "PUT",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(payload)
+                });
+                if (res.status === 200) {
+                    const data = await res.json();
+                    showOutput("Updated:\n" + JSON.stringify(data, null, 2));
+                } else if (res.status === 404) {
+                    showOutput(`Game with ID ${id} not found (404)`);
+                } else {
+                    const text = await res.text();
+                    showOutput(`Error ${res.status}: ${text}`);
+                }
+            } catch (err) {
+                showOutput("Error: " + err);
+            }
+        }
+
+
+        async function deleteGame() {
+            const id = document.getElementById("gameId").value;
+            if (!id) {
+                alert("Please enter ID to delete");
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/${id}`, {
+                    method: "DELETE"
+                });
+                if (res.status === 200 || res.status === 204) {
+                    showOutput(`Deleted game with ID ${id}`);
+                } else if (res.status === 404) {
+                    showOutput(`Game with ID ${id} not found (404)`);
+                } else {
+                    const text = await res.text();
+                    showOutput(`Error ${res.status}: ${text}`);
+                }
+            } catch (err) {
+                showOutput("Error: " + err);
+            }
+
+    }
+</script>
+
+</body>
+</html>
